@@ -16,8 +16,21 @@
       --accent-soft: rgba(59, 130, 246, 0.16);
       --good: #22c55e;
       --good-soft: rgba(34, 197, 94, 0.16);
-      --warn: #f59e0b;
       --flat: #ef4444;
+    }
+
+    body.day-mode {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --card-2: #eef1f6;
+      --border: #d5dce6;
+      --text: #111827;
+      --muted: #5b6575;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --good: #16a34a;
+      --good-soft: rgba(22, 163, 74, 0.14);
+      --flat: #dc2626;
     }
 
     * {
@@ -37,6 +50,7 @@
       padding: 16px;
       display: flex;
       justify-content: center;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .app {
@@ -108,13 +122,6 @@
       border-color: #dc2626;
     }
 
-    .btn-good {
-      background: var(--good-soft);
-      border-color: var(--good);
-      color: var(--good);
-    }
-
-    /* Meter Display */
     .meter-box {
       display: flex;
       flex-direction: column;
@@ -165,7 +172,7 @@
     .cents-badge.off-tune {
       background: rgba(239, 68, 68, 0.14);
       border-color: var(--flat);
-      color: #fca5a5;
+      color: var(--flat);
     }
 
     .gauge-wrap {
@@ -213,7 +220,6 @@
       padding: 0 4px;
     }
 
-    /* String Pitch Pipe Buttons */
     .section-title {
       font-size: 0.78rem;
       font-weight: 800;
@@ -257,7 +263,7 @@
     .string-btn.playing {
       background: var(--accent-soft);
       border-color: var(--accent);
-      color: #93c5fd;
+      color: var(--accent);
     }
 
     .settings-grid {
@@ -291,6 +297,7 @@
         <div class="subtitle">Live mic pitch + string reference tones</div>
       </div>
       <div class="row">
+        <button id="themeBtn" type="button">☀ Day</button>
         <button id="micBtn" class="btn-primary" type="button">Start Mic</button>
         <button id="stopToneBtn" type="button" style="display:none;">Mute Tone</button>
       </div>
@@ -348,7 +355,6 @@
   <script>
     const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-    // MIDI note numbers from 6th string (thickest) to 1st string (thinnest)
     const TUNINGS = {
       standard: {
         label: "E Standard",
@@ -406,6 +412,7 @@
     let toneGain = null;
     let playingStringIndex = null;
 
+    const themeBtn = document.getElementById("themeBtn");
     const micBtn = document.getElementById("micBtn");
     const stopToneBtn = document.getElementById("stopToneBtn");
     const noteNameEl = document.getElementById("noteName");
@@ -417,6 +424,15 @@
     const activeTuningLabelEl = document.getElementById("activeTuningLabel");
     const tuningSelectEl = document.getElementById("tuningSelect");
     const a4SelectEl = document.getElementById("a4Select");
+
+    function applyTheme(mode) {
+      const isDay = mode === "day";
+      document.body.classList.toggle("day-mode", isDay);
+      themeBtn.textContent = isDay ? "☾ Night" : "☀ Day";
+      try {
+        localStorage.setItem("tuner_theme", isDay ? "day" : "night");
+      } catch (e) {}
+    }
 
     function ensureAudioContext() {
       if (!audioCtx) {
@@ -462,7 +478,7 @@
 
       const info = freqToNoteInfo(freq, a4);
       const clampedCents = Math.max(-50, Math.min(50, info.cents));
-      const percent = 50 + (clampedCents / 50) * 46; // keep needle inside rounded track
+      const percent = 50 + (clampedCents / 50) * 46;
       const inTune = Math.abs(info.cents) <= 5;
 
       noteNameEl.textContent = info.note;
@@ -482,7 +498,6 @@
       }
     }
 
-    // Autocorrelation pitch detection
     function autoCorrelate(buf, sampleRate) {
       let rms = 0;
       for (let i = 0; i < buf.length; i++) {
@@ -664,6 +679,11 @@
       });
     }
 
+    themeBtn.addEventListener("click", () => {
+      const nextMode = document.body.classList.contains("day-mode") ? "night" : "day";
+      applyTheme(nextMode);
+    });
+
     micBtn.addEventListener("click", toggleMic);
     stopToneBtn.addEventListener("click", stopReferenceTone);
     tuningSelectEl.addEventListener("change", () => {
@@ -682,6 +702,11 @@
       }
     });
 
+    let savedTheme = "night";
+    try {
+      savedTheme = localStorage.getItem("tuner_theme") || "night";
+    } catch (e) {}
+    applyTheme(savedTheme);
     renderStrings();
   </script>
 </body>
