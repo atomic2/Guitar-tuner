@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Guitar Tuner • atomic2</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #14171f;
+      --card-2: #1c202b;
+      --border: #2a2f3d;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --good: #22c55e;
+      --good-soft: rgba(34, 197, 94, 0.16);
+      --warn: #f59e0b;
+      --flat: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      scrollbar-width: none;
+    }
+    *::-webkit-scrollbar { display: none; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      font-family: inherit;
+      color: var(--text);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary.active {
+      background: #dc2626;
+      border-color: #dc2626;
+    }
+
+    .btn-good {
+      background: var(--good-soft);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    /* Meter Display */
+    .meter-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0 4px;
+    }
+
+    .note-readout {
+      font-size: 3.4rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      min-height: 3.5rem;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .octave-readout {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .freq-readout {
+      font-size: 0.9rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    .cents-badge {
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .cents-badge.in-tune {
+      background: var(--good-soft);
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .cents-badge.off-tune {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: var(--flat);
+      color: #fca5a5;
+    }
+
+    .gauge-wrap {
+      width: 100%;
+      position: relative;
+      height: 34px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .center-zone {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 18px;
+      transform: translateX(-50%);
+      background: rgba(34, 197, 94, 0.22);
+      border-left: 1px solid rgba(34, 197, 94, 0.55);
+      border-right: 1px solid rgba(34, 197, 94, 0.55);
+    }
+
+    .needle {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      width: 8px;
+      left: 50%;
+      border-radius: 999px;
+      background: var(--accent);
+      transform: translateX(-50%);
+      transition: left 0.05s linear, background-color 0.1s ease;
+    }
+
+    .scale-labels {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 700;
+      padding: 0 4px;
+    }
+
+    /* String Pitch Pipe Buttons */
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .strings-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .string-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 4px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .string-btn .s-note {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .string-btn .s-num {
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .string-btn.playing {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .field select {
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card header">
+      <div>
+        <div class="title">Guitar Tuner</div>
+        <div class="subtitle">Live mic pitch + string reference tones</div>
+      </div>
+      <div class="row">
+        <button id="micBtn" class="btn-primary" type="button">Start Mic</button>
+        <button id="stopToneBtn" type="button" style="display:none;">Mute Tone</button>
+      </div>
+    </div>
+
+    <div class="card meter-box">
+      <div class="note-readout">
+        <span id="noteName">--</span>
+        <span id="octaveName" class="octave-readout"></span>
+      </div>
+      <div id="freqText" class="freq-readout">Tap "Start Mic" or pluck a string</div>
+      <div id="centsBadge" class="cents-badge">0 cents</div>
+
+      <div class="gauge-wrap">
+        <div class="center-zone"></div>
+        <div id="needle" class="needle"></div>
+      </div>
+      <div class="scale-labels">
+        <span>-50¢ Flat</span>
+        <span>In Tune</span>
+        <span>+50¢ Sharp</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>Strings (Tap to Hear Tone)</span>
+        <span id="activeTuningLabel">E Standard</span>
+      </div>
+      <div id="stringsGrid" class="strings-grid"></div>
+    </div>
+
+    <div class="card settings-grid">
+      <div class="field">
+        <label for="tuningSelect">Tuning Preset</label>
+        <select id="tuningSelect">
+          <option value="standard" selected>E Standard (E2 A2 D3 G3 B3 E4)</option>
+          <option value="dropD">Drop D (D2 A2 D3 G3 B3 E4)</option>
+          <option value="halfDown">Half Step Down Eb (Eb2 Ab2 Db3 Gb3 Bb3 Eb4)</option>
+          <option value="fullDown">Full Step Down D (D2 G2 C3 F3 A3 D4)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="a4Select">Reference Pitch (A4)</label>
+        <select id="a4Select">
+          <option value="432">432 Hz</option>
+          <option value="440" selected>440 Hz (Standard)</option>
+          <option value="442">442 Hz</option>
+          <option value="444">444 Hz</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    // MIDI note numbers from 6th string (thickest) to 1st string (thinnest)
+    const TUNINGS = {
+      standard: {
+        label: "E Standard",
+        strings: [
+          { stringNum: 6, note: "E", midi: 40 },
+          { stringNum: 5, note: "A", midi: 45 },
+          { stringNum: 4, note: "D", midi: 50 },
+          { stringNum: 3, note: "G", midi: 55 },
+          { stringNum: 2, note: "B", midi: 59 },
+          { stringNum: 1, note: "E", midi: 64 }
+        ]
+      },
+      dropD: {
+        label: "Drop D",
+        strings: [
+          { stringNum: 6, note: "D", midi: 38 },
+          { stringNum: 5, note: "A", midi: 45 },
+          { stringNum: 4, note: "D", midi: 50 },
+          { stringNum: 3, note: "G", midi: 55 },
+          { stringNum: 2, note: "B", midi: 59 },
+          { stringNum: 1, note: "E", midi: 64 }
+        ]
+      },
+      halfDown: {
+        label: "Eb Standard",
+        strings: [
+          { stringNum: 6, note: "Eb", midi: 39 },
+          { stringNum: 5, note: "Ab", midi: 44 },
+          { stringNum: 4, note: "Db", midi: 49 },
+          { stringNum: 3, note: "Gb", midi: 54 },
+          { stringNum: 2, note: "Bb", midi: 58 },
+          { stringNum: 1, note: "Eb", midi: 63 }
+        ]
+      },
+      fullDown: {
+        label: "D Standard",
+        strings: [
+          { stringNum: 6, note: "D", midi: 38 },
+          { stringNum: 5, note: "G", midi: 43 },
+          { stringNum: 4, note: "C", midi: 48 },
+          { stringNum: 3, note: "F", midi: 53 },
+          { stringNum: 2, note: "A", midi: 57 },
+          { stringNum: 1, note: "D", midi: 62 }
+        ]
+      }
+    };
+
+    let audioCtx = null;
+    let micStream = null;
+    let analyser = null;
+    let micRafId = null;
+    let micActive = false;
+
+    let toneOsc = null;
+    let toneGain = null;
+    let playingStringIndex = null;
+
+    const micBtn = document.getElementById("micBtn");
+    const stopToneBtn = document.getElementById("stopToneBtn");
+    const noteNameEl = document.getElementById("noteName");
+    const octaveNameEl = document.getElementById("octaveName");
+    const freqTextEl = document.getElementById("freqText");
+    const centsBadgeEl = document.getElementById("centsBadge");
+    const needleEl = document.getElementById("needle");
+    const stringsGridEl = document.getElementById("stringsGrid");
+    const activeTuningLabelEl = document.getElementById("activeTuningLabel");
+    const tuningSelectEl = document.getElementById("tuningSelect");
+    const a4SelectEl = document.getElementById("a4Select");
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function midiToFreq(midi, a4 = 440) {
+      return a4 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function freqToNoteInfo(freq, a4 = 440) {
+      const midiFloat = 69 + 12 * Math.log2(freq / a4);
+      const nearestMidi = Math.round(midiFloat);
+      const cents = Math.round((midiFloat - nearestMidi) * 100);
+      const noteIndex = ((nearestMidi % 12) + 12) % 12;
+      const octave = Math.floor(nearestMidi / 12) - 1;
+      return {
+        note: NOTE_NAMES[noteIndex],
+        octave,
+        cents,
+        targetFreq: midiToFreq(nearestMidi, a4)
+      };
+    }
+
+    function updateMeter(freq) {
+      const a4 = Number(a4SelectEl.value) || 440;
+      if (!freq || freq < 65 || freq > 1000) {
+        noteNameEl.textContent = "--";
+        octaveNameEl.textContent = "";
+        freqTextEl.textContent = micActive ? "Listening for string..." : 'Tap "Start Mic" or pluck a string';
+        centsBadgeEl.textContent = "0 cents";
+        centsBadgeEl.className = "cents-badge";
+        needleEl.style.left = "50%";
+        needleEl.style.backgroundColor = "var(--accent)";
+        return;
+      }
+
+      const info = freqToNoteInfo(freq, a4);
+      const clampedCents = Math.max(-50, Math.min(50, info.cents));
+      const percent = 50 + (clampedCents / 50) * 46; // keep needle inside rounded track
+      const inTune = Math.abs(info.cents) <= 5;
+
+      noteNameEl.textContent = info.note;
+      octaveNameEl.textContent = info.octave;
+      freqTextEl.textContent = `${freq.toFixed(1)} Hz (Target: ${info.targetFreq.toFixed(1)} Hz)`;
+      needleEl.style.left = `${percent}%`;
+
+      if (inTune) {
+        centsBadgeEl.textContent = info.cents === 0 ? "In Tune (0¢)" : `In Tune (${info.cents > 0 ? "+" : ""}${info.cents}¢)`;
+        centsBadgeEl.className = "cents-badge in-tune";
+        needleEl.style.backgroundColor = "var(--good)";
+      } else {
+        const dir = info.cents < 0 ? "Flat" : "Sharp";
+        centsBadgeEl.textContent = `${info.cents > 0 ? "+" : ""}${info.cents}¢ ${dir}`;
+        centsBadgeEl.className = "cents-badge off-tune";
+        needleEl.style.backgroundColor = "var(--flat)";
+      }
+    }
+
+    // Autocorrelation pitch detection
+    function autoCorrelate(buf, sampleRate) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) {
+        rms += buf[i] * buf[i];
+      }
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.012) return -1;
+
+      let r1 = 0;
+      let r2 = buf.length - 1;
+      const thres = 0.2;
+      for (let i = 0; i < buf.length / 2; i++) {
+        if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      }
+      for (let i = 1; i < buf.length / 2; i++) {
+        if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+      }
+
+      const trimmed = buf.slice(r1, r2);
+      const size = trimmed.length;
+      const c = new Array(size).fill(0);
+      for (let i = 0; i < size; i++) {
+        for (let j = 0; j < size - i; j++) {
+          c[i] += trimmed[j] * trimmed[j + i];
+        }
+      }
+
+      let d = 0;
+      while (c[d] > c[d + 1]) d++;
+
+      let maxVal = -1;
+      let maxPos = -1;
+      for (let i = d; i < size; i++) {
+        if (c[i] > maxVal) {
+          maxVal = c[i];
+          maxPos = i;
+        }
+      }
+
+      let T0 = maxPos;
+      if (maxPos > 0 && maxPos < size - 1) {
+        const x1 = c[maxPos - 1];
+        const x2 = c[maxPos];
+        const x3 = c[maxPos + 1];
+        const a = (x1 + x3 - 2 * x2) / 2;
+        const b = (x3 - x1) / 2;
+        if (a) T0 = maxPos - b / (2 * a);
+      }
+
+      return T0 > 0 ? sampleRate / T0 : -1;
+    }
+
+    function listenLoop() {
+      if (!micActive || !analyser || !audioCtx) return;
+      const buf = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(buf);
+      const freq = autoCorrelate(buf, audioCtx.sampleRate);
+      if (freq > 0) {
+        updateMeter(freq);
+      }
+      micRafId = requestAnimationFrame(listenLoop);
+    }
+
+    async function toggleMic() {
+      if (micActive) {
+        micActive = false;
+        if (micRafId) cancelAnimationFrame(micRafId);
+        if (micStream) {
+          micStream.getTracks().forEach(t => t.stop());
+          micStream = null;
+        }
+        micBtn.textContent = "Start Mic";
+        micBtn.classList.remove("active");
+        updateMeter(null);
+        return;
+      }
+
+      try {
+        const ctx = ensureAudioContext();
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+        const source = ctx.createMediaStreamSource(micStream);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
+
+        micActive = true;
+        micBtn.textContent = "Stop Mic";
+        micBtn.classList.add("active");
+        freqTextEl.textContent = "Listening for string...";
+        listenLoop();
+      } catch (err) {
+        alert("Microphone access was blocked or unavailable. You can still tap the strings to play reference tones.");
+      }
+    }
+
+    function stopReferenceTone() {
+      if (toneOsc) {
+        try { toneOsc.stop(); toneOsc.disconnect(); } catch (e) {}
+        toneOsc = null;
+      }
+      if (toneGain) {
+        try { toneGain.disconnect(); } catch (e) {}
+        toneGain = null;
+      }
+      playingStringIndex = null;
+      stopToneBtn.style.display = "none";
+      renderStrings();
+    }
+
+    function playReferenceTone(midi, index) {
+      if (playingStringIndex === index) {
+        stopReferenceTone();
+        return;
+      }
+      stopReferenceTone();
+
+      const ctx = ensureAudioContext();
+      const a4 = Number(a4SelectEl.value) || 440;
+      const freq = midiToFreq(midi, a4);
+
+      const osc = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const overtoneGain = ctx.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+
+      overtone.type = "sine";
+      overtone.frequency.setValueAtTime(freq * 2, ctx.currentTime);
+      overtoneGain.gain.setValueAtTime(0.18, ctx.currentTime);
+
+      gain.gain.setValueAtTime(0.001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.04);
+
+      osc.connect(gain);
+      overtone.connect(overtoneGain);
+      overtoneGain.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start();
+      overtone.start();
+
+      toneOsc = {
+        stop() {
+          osc.stop();
+          overtone.stop();
+        },
+        disconnect() {
+          osc.disconnect();
+          overtone.disconnect();
+          overtoneGain.disconnect();
+        }
+      };
+      toneGain = gain;
+      playingStringIndex = index;
+      stopToneBtn.style.display = "inline-block";
+      renderStrings();
+    }
+
+    function renderStrings() {
+      const preset = TUNINGS[tuningSelectEl.value] || TUNINGS.standard;
+      activeTuningLabelEl.textContent = preset.label;
+      stringsGridEl.innerHTML = "";
+
+      preset.strings.forEach((s, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `string-btn ${playingStringIndex === idx ? "playing" : ""}`;
+        btn.innerHTML = `<span class="s-note">${s.note}</span><span class="s-num">Str ${s.stringNum}</span>`;
+        btn.addEventListener("click", () => playReferenceTone(s.midi, idx));
+        stringsGridEl.appendChild(btn);
+      });
+    }
+
+    micBtn.addEventListener("click", toggleMic);
+    stopToneBtn.addEventListener("click", stopReferenceTone);
+    tuningSelectEl.addEventListener("change", () => {
+      stopReferenceTone();
+      renderStrings();
+    });
+    a4SelectEl.addEventListener("change", () => {
+      if (playingStringIndex !== null) {
+        const preset = TUNINGS[tuningSelectEl.value] || TUNINGS.standard;
+        const s = preset.strings[playingStringIndex];
+        if (s) {
+          const idx = playingStringIndex;
+          stopReferenceTone();
+          playReferenceTone(s.midi, idx);
+        }
+      }
+    });
+
+    renderStrings();
+  </script>
+</body>
+</html>
