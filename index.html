@@ -268,8 +268,14 @@
 
     .settings-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 10px;
+    }
+
+    @media (max-width: 540px) {
+      .settings-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .field {
@@ -297,7 +303,6 @@
         <div class="subtitle">Live mic pitch + string reference tones</div>
       </div>
       <div class="row">
-        <button id="themeBtn" type="button">☀ Day</button>
         <button id="micBtn" class="btn-primary" type="button">Start Mic</button>
         <button id="stopToneBtn" type="button" style="display:none;">Mute Tone</button>
       </div>
@@ -334,10 +339,10 @@
       <div class="field">
         <label for="tuningSelect">Tuning Preset</label>
         <select id="tuningSelect">
-          <option value="standard" selected>E Standard (E2 A2 D3 G3 B3 E4)</option>
-          <option value="dropD">Drop D (D2 A2 D3 G3 B3 E4)</option>
-          <option value="halfDown">Half Step Down Eb (Eb2 Ab2 Db3 Gb3 Bb3 Eb4)</option>
-          <option value="fullDown">Full Step Down D (D2 G2 C3 F3 A3 D4)</option>
+          <option value="standard" selected>E Standard (E2–E4)</option>
+          <option value="dropD">Drop D (D2–E4)</option>
+          <option value="halfDown">Half Step Down Eb</option>
+          <option value="fullDown">Full Step Down D</option>
         </select>
       </div>
       <div class="field">
@@ -347,6 +352,13 @@
           <option value="440" selected>440 Hz (Standard)</option>
           <option value="442">442 Hz</option>
           <option value="444">444 Hz</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="themeSelect">Display Mode</label>
+        <select id="themeSelect">
+          <option value="night" selected>Night Mode</option>
+          <option value="day">Day Mode</option>
         </select>
       </div>
     </div>
@@ -412,7 +424,7 @@
     let toneGain = null;
     let playingStringIndex = null;
 
-    const themeBtn = document.getElementById("themeBtn");
+    const themeSelect = document.getElementById("themeSelect");
     const micBtn = document.getElementById("micBtn");
     const stopToneBtn = document.getElementById("stopToneBtn");
     const noteNameEl = document.getElementById("noteName");
@@ -428,7 +440,7 @@
     function applyTheme(mode) {
       const isDay = mode === "day";
       document.body.classList.toggle("day-mode", isDay);
-      themeBtn.textContent = isDay ? "☾ Night" : "☀ Day";
+      themeSelect.value = isDay ? "day" : "night";
       try {
         localStorage.setItem("tuner_theme", isDay ? "day" : "night");
       } catch (e) {}
@@ -679,9 +691,8 @@
       });
     }
 
-    themeBtn.addEventListener("click", () => {
-      const nextMode = document.body.classList.contains("day-mode") ? "night" : "day";
-      applyTheme(nextMode);
+    themeSelect.addEventListener("change", () => {
+      applyTheme(themeSelect.value);
     });
 
     micBtn.addEventListener("click", toggleMic);
